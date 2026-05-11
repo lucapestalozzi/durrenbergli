@@ -19,13 +19,13 @@ async function erstelleQrCode(booking: Booking): Promise<string | null> {
 
   if (!iban || iban.startsWith('CH00')) return null
 
-  // Swiss QR-Bill Format
+  // Swiss QR-Bill Format (Typ K = kombinierte Adresse)
   const ibanKompakt = iban.replace(/\s/g, '')
   const betrag = booking.total_price.toFixed(2)
   const qrDaten = [
     'SPC', '0200', '1',
-    ibanKompakt, 'S',
-    name, '', '', '', ort, 'CH',
+    ibanKompakt, 'K',
+    name, '', ort, '', '', 'CH',
     '', '', '', '', '', '', '',
     betrag, 'CHF',
     '', '', '', '', '', '', '',
