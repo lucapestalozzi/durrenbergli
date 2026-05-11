@@ -25,4 +25,5 @@ export interface BookedRange {
   start_date: string
   end_date: string
   status: 'pending' | 'confirmed' | 'rejected'
+  guest_name: string
 }
