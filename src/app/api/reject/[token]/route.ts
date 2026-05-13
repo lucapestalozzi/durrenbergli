@@ -9,27 +9,26 @@ export async function GET(
 ) {
   const { token } = await params
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+  const db = getSupabaseAdmin()
 
-  const { data: booking } = await getSupabaseAdmin()
-    .from('bookings')
+  const { data: conf } = await db
+    .from('confirmations')
     .select('*')
     .eq('reject_token', token)
     .single()
 
-  if (!booking) {
-    return NextResponse.redirect(`${appUrl}/antwort?status=fehler`)
-  }
+  if (!conf) return NextResponse.redirect(`${appUrl}/antwort?status=fehler`)
+  if (conf.status !== 'pending') return NextResponse.redirect(`${appUrl}/antwort?status=bereits-bearbeitet`)
 
-  if (booking.status !== 'pending') {
-    return NextResponse.redirect(`${appUrl}/antwort?status=bereits-bearbeitet`)
-  }
+  // Diese Person und die ganze Buchung als abgelehnt markieren
+  await db.from('confirmations')
+    .update({ status: 'rejected', responded_at: new Date().toISOString() })
+    .eq('id', conf.id)
 
-  await getSupabaseAdmin()
-    .from('bookings')
-    .update({ status: 'rejected' })
-    .eq('id', booking.id)
+  await db.from('bookings').update({ status: 'rejected' }).eq('id', conf.booking_id)
 
-  await sendeAbsageAnGast({ ...booking, status: 'rejected' } as Booking)
+  const { data: booking } = await db.from('bookings').select('*').eq('id', conf.booking_id).single()
+  if (booking) await sendeAbsageAnGast(booking as Booking)
 
   return NextResponse.redirect(`${appUrl}/antwort?status=abgelehnt`)
 }

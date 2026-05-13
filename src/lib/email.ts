@@ -40,18 +40,21 @@ async function erstelleQrCode(booking: Booking): Promise<string | null> {
   }
 }
 
-export async function sendeAnfrageAnBesitzer(booking: Booking, owner: Owner) {
-  const confirmUrl = `${APP_URL()}/api/confirm/${booking.confirm_token}`
-  const rejectUrl = `${APP_URL()}/api/reject/${booking.reject_token}`
+export async function sendeAnfrageAnPerson(
+  booking: Booking,
+  conf: { email: string; name: string; confirm_token: string; reject_token: string }
+) {
+  const confirmUrl = `${APP_URL()}/api/confirm/${conf.confirm_token}`
+  const rejectUrl = `${APP_URL()}/api/reject/${conf.reject_token}`
 
   const { error } = await getResend().emails.send({
     from: FROM(),
-    to: owner.emails.flatMap(e => e.split(';').map(s => s.trim())).filter(Boolean),
+    to: conf.email,
     subject: `Neue Buchungsanfrage: ${formatDatum(booking.start_date)} – ${formatDatum(booking.end_date)}`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
         <h2 style="color: #2d6a4f;">🏡 Neue Buchungsanfrage – Dürrenbergli</h2>
-        <p>Hallo ${owner.name},</p>
+        <p>Hallo ${conf.name},</p>
         <p>Es gibt eine neue Buchungsanfrage:</p>
 
         <table style="width:100%; border-collapse: collapse; margin: 20px 0;">

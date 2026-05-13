@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { differenceInCalendarDays, parseISO, getMonth } from 'date-fns'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { sendeAnfrageAnBesitzer } from '@/lib/email'
+import { sendeAnfrageAnPerson } from '@/lib/email'
 import { Booking, Owner } from '@/lib/types'
 
 export async function POST(req: NextRequest) {
@@ -20,12 +20,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Ungültige Daten' }, { status: 400 })
   }
 
-  // Überschneidung mit bestehenden Buchungen prüfen
   const { data: overlapping } = await getSupabaseAdmin()
     .from('bookings')
     .select('id')
     .in('status', ['pending', 'confirmed'])
-    .or(`start_date.lte.${end_date},end_date.gte.${start_date}`)
     .not('start_date', 'gte', end_date)
     .not('end_date', 'lte', start_date)
 
@@ -34,9 +32,8 @@ export async function POST(req: NextRequest) {
   }
 
   const total_price = num_nights * num_persons * 10
-
-  // Besitzer des Anreisemonats finden (Monat: 1-12)
   const month = getMonth(startD) + 1
+
   const { data: owners } = await getSupabaseAdmin()
     .from('owners')
     .select('*')
@@ -46,18 +43,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Kein Besitzer für diesen Monat konfiguriert' }, { status: 500 })
   }
 
-  // Buchung erstellen
   const { data: booking, error } = await getSupabaseAdmin()
     .from('bookings')
     .insert({
-      guest_name,
-      guest_email,
+      guest_name, guest_email,
       guest_phone: guest_phone || null,
-      start_date,
-      end_date,
-      num_persons,
-      num_nights,
-      total_price,
+      start_date, end_date, num_persons, num_nights, total_price,
       status: 'pending',
     })
     .select()
@@ -67,9 +58,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Buchung konnte nicht gespeichert werden' }, { status: 500 })
   }
 
-  // E-Mail an alle Besitzer des Monats senden
+  // Für jede E-Mail-Adresse einen eigenen Confirmation-Eintrag erstellen
+  const alleEmails: { email: string; name: string }[] = []
   for (const owner of owners as Owner[]) {
-    await sendeAnfrageAnBesitzer(booking as Booking, owner)
+    const emails = owner.emails.flatMap(e => e.split(';').map(s => s.trim())).filter(Boolean)
+    for (const email of emails) {
+      alleEmails.push({ email, name: owner.name })
+    }
+  }
+
+  const { data: confirmations, error: confError } = await getSupabaseAdmin()
+    .from('confirmations')
+    .insert(alleEmails.map(({ email, name }) => ({
+      booking_id: booking.id,
+      email,
+      name,
+    })))
+    .select()
+
+  if (confError || !confirmations) {
+    return NextResponse.json({ error: 'Bestätigungen konnten nicht erstellt werden' }, { status: 500 })
+  }
+
+  // Jede Person einzeln anschreiben mit eigenem Token
+  for (const conf of confirmations) {
+    await sendeAnfrageAnPerson(booking as Booking, conf)
   }
 
   return NextResponse.json({ success: true, bookingId: booking.id })

@@ -20,6 +20,12 @@ export default async function AntwortPage({ searchParams }: Props) {
       text: 'Sie haben die Buchung abgelehnt. Der Gast wurde per E-Mail informiert.',
       farbe: 'text-red-700',
     },
+    warten: {
+      emoji: '⏳',
+      titel: 'Antwort gespeichert',
+      text: 'Ihre Bestätigung wurde gespeichert. Die Buchung wird bestätigt sobald alle Parteien zugestimmt haben.',
+      farbe: 'text-amber-700',
+    },
     'bereits-bearbeitet': {
       emoji: '⚠️',
       titel: 'Bereits bearbeitet',
