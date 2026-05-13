@@ -46,7 +46,7 @@ export async function sendeAnfrageAnBesitzer(booking: Booking, owner: Owner) {
 
   const { error } = await getResend().emails.send({
     from: FROM(),
-    to: owner.emails,
+    to: owner.emails.flatMap(e => e.split(';').map(s => s.trim())).filter(Boolean),
     subject: `Neue Buchungsanfrage: ${formatDatum(booking.start_date)} – ${formatDatum(booking.end_date)}`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
