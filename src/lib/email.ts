@@ -44,7 +44,7 @@ export async function sendeAnfrageAnBesitzer(booking: Booking, owner: Owner) {
   const confirmUrl = `${APP_URL()}/api/confirm/${booking.confirm_token}`
   const rejectUrl = `${APP_URL()}/api/reject/${booking.reject_token}`
 
-  await getResend().emails.send({
+  const { error } = await getResend().emails.send({
     from: FROM(),
     to: owner.emails,
     subject: `Neue Buchungsanfrage: ${formatDatum(booking.start_date)} – ${formatDatum(booking.end_date)}`,
@@ -74,6 +74,7 @@ export async function sendeAnfrageAnBesitzer(booking: Booking, owner: Owner) {
       </div>
     `,
   })
+  if (error) throw new Error(`Resend Fehler: ${JSON.stringify(error)}`)
 }
 
 export async function sendeRechnungAnGast(booking: Booking) {
